@@ -1,5 +1,7 @@
 # Copier Archon
 
+[![Copier](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/master/img/badge/badge-grayscale-inverted-border-teal.json)](https://github.com/copier-org/copier)
+
 A Copier template for reproducible, evidence-based enterprise architecture analysis. Generated projects support mixed document collections, performance logs, Marimo analysis, local full-text indexing, agent-assisted review, and LaTeX reporting.
 
 ## Create a project
