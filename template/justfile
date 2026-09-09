@@ -1,0 +1,20 @@
+sync:
+    uv sync
+
+test:
+    uv run pytest
+
+lint:
+    uv run ruff check .
+
+notebook name="explore":
+    uv run marimo edit "analysis/notebooks/{{name}}.py"
+
+index:
+    uv run python scripts/index_data.py
+
+build-report:
+    latexmk -cd -pdf -interaction=nonstopmode -outdir=build reports/main.tex
+
+clean-report:
+    latexmk -cd -C -outdir=build reports/main.tex

@@ -1,0 +1,49 @@
+# {{ project_name }}
+
+{{ project_description }}
+
+- **Owner:** {{ organization_name }}
+- **Primary analyst:** {{ author_name }}
+- **Classification:** {{ confidentiality | upper }}
+
+## Workflow
+
+1. Register each source in `data/manifest.yml` before analysis.
+2. Place immutable source files in `data/raw/`; never commit that directory.
+3. Store text extractions in `data/extracted/` and normalized datasets in `data/processed/`.
+4. Run `uv run python scripts/index_data.py` to rebuild the local full-text index.
+5. Use Marimo notebooks for exploration and move reusable logic into `src/{{ project_slug }}/`.
+6. Record draft prose in `docs/drafts/` and maintain source references for every material claim.
+7. Build the final report from `reports/main.tex`.
+
+## Setup
+
+```powershell
+uv sync
+uv run pytest
+uv run ruff check .
+```
+
+Open or create a Marimo notebook:
+
+```powershell
+uv run marimo edit analysis/notebooks/explore.py
+```
+
+Rebuild the local document index:
+
+```powershell
+uv run python scripts/index_data.py
+```
+
+Build the report when `latexmk` is available:
+
+```powershell
+latexmk -cd -pdf -interaction=nonstopmode -outdir=build reports/main.tex
+```
+
+An optional `justfile` provides `sync`, `test`, `lint`, `notebook`, `index`, `build-report`, and `clean-report` recipes.
+
+## Data handling
+
+Source and derived data are ignored by Git except manifests and placeholder files. Report-ready figures and summary tables under `analysis/outputs/` remain versionable; disposable artifacts belong in `analysis/scratch/`. Treat email, presentation, and logging data according to the classification above. Do not send source material to an external model or service unless that transfer is explicitly approved.

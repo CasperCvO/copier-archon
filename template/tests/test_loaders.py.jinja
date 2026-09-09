@@ -1,0 +1,16 @@
+from pathlib import Path
+
+from {{ project_slug }}.loaders import load_markdown_documents
+
+
+def test_load_markdown_documents_records_provenance(tmp_path: Path) -> None:
+    source = tmp_path / "nested" / "evidence.md"
+    source.parent.mkdir()
+    source.write_text("measured response time: 125 ms", encoding="utf-8")
+
+    documents = list(load_markdown_documents(tmp_path))
+
+    assert len(documents) == 1
+    assert documents[0].source_path == "nested/evidence.md"
+    assert documents[0].size_bytes == len(source.read_bytes())
+    assert len(documents[0].sha256) == 64

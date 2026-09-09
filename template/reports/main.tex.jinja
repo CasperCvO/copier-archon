@@ -1,0 +1,37 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+
+\title{ {{- project_name -}} }
+\author{ {{- author_name }} \\ {{ organization_name -}} }
+\date{\today}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\maketitle
+\vfill
+\begin{center}
+\textbf{Classification: {{ confidentiality | upper }}}
+\end{center}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\tableofcontents
+\newpage
+
+\input{sections/executive-summary}
+\input{sections/methodology}
+\input{sections/findings}
+\input{sections/recommendations}
+
+\appendix
+\section{Evidence register}
+Maintain the detailed source register in \texttt{data/manifest.yml}. Include stable source identifiers and precise locators in the final report before release.
+
+\end{document}

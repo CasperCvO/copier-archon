@@ -1,0 +1,52 @@
+_min_copier_version: "9.13.1"
+_subdirectory: template
+_answers_file: .copier-answers.yml
+_templates_suffix: .jinja
+
+project_name:
+  type: str
+  help: Human-readable project name.
+  default: Architecture Analysis
+
+project_slug:
+  type: str
+  help: Lowercase Python package name using letters, numbers, and underscores.
+  default: "{{ project_name | lower | replace(' ', '_') | replace('-', '_') }}"
+  validator: >-
+    {%- set keywords = ['and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield'] -%}
+    {%- if not project_slug.isascii() or not project_slug.isidentifier() or project_slug != project_slug | lower or project_slug in keywords -%}
+    Use a lowercase ASCII Python identifier that is not a keyword (for example, architecture_analysis).
+    {%- endif -%}
+
+project_description:
+  type: str
+  help: One-sentence description used in package and report metadata.
+  default: Evidence-based enterprise architecture analysis
+
+author_name:
+  type: str
+  help: Primary analyst or report author.
+  default: Architecture Team
+
+organization_name:
+  type: str
+  help: Organization preparing the analysis.
+  default: Enterprise Architecture
+
+confidentiality:
+  type: str
+  help: Classification displayed in project and report documentation.
+  choices:
+    Internal: internal
+    Confidential: confidential
+    Restricted: restricted
+  default: confidential
+
+python_version:
+  type: str
+  help: Minimum supported Python version.
+  choices:
+    Python 3.11: "3.11"
+    Python 3.12: "3.12"
+    Python 3.13: "3.13"
+  default: "3.12"

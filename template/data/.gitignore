@@ -1,0 +1,8 @@
+raw/**
+!raw/.gitkeep
+extracted/**
+!extracted/.gitkeep
+processed/**
+!processed/.gitkeep
+indices/**
+!indices/.gitkeep

@@ -1,0 +1,19 @@
+# Project instructions
+
+This repository contains a {{ confidentiality }} enterprise architecture analysis for {{ organization_name }}.
+
+- Use `uv` for Python environments, dependency changes, and command execution.
+- Keep `data/raw/` immutable. Derived artifacts belong in `data/extracted/`, `data/processed/`, or `data/indices/`.
+- Register source identity, acquisition date, classification, and checksum in `data/manifest.yml`.
+- Distinguish observations, interpretations, assumptions, and recommendations.
+- Cite a source path, page/slide, message identifier, timestamp, or log interval for every material claim.
+- Do not invent missing evidence. State uncertainty and conflicting evidence explicitly.
+- Move reusable code from notebooks into `src/{{ project_slug }}/` and cover it with tests.
+- Never expose confidential source text, personal data, credentials, or secrets in logs, prompts, commits, or reports.
+
+Verification commands:
+
+```powershell
+uv run pytest
+uv run ruff check .
+```

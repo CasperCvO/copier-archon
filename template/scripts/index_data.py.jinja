@@ -1,0 +1,35 @@
+import sqlite3
+from pathlib import Path
+
+from {{ project_slug }}.loaders import load_markdown_documents
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def rebuild_index(source_dir: Path, database_path: Path) -> int:
+    documents = list(load_markdown_documents(source_dir))
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with sqlite3.connect(database_path) as connection:
+        connection.execute("DROP TABLE IF EXISTS documents")
+        connection.execute(
+            "CREATE VIRTUAL TABLE documents USING fts5("
+            "source_path UNINDEXED, content, sha256 UNINDEXED, size_bytes UNINDEXED)"
+        )
+        connection.executemany(
+            "INSERT INTO documents(source_path, content, sha256, size_bytes) VALUES (?, ?, ?, ?)",
+            [
+                (document.source_path, document.content, document.sha256, document.size_bytes)
+                for document in documents
+            ],
+        )
+
+    return len(documents)
+
+
+if __name__ == "__main__":
+    count = rebuild_index(
+        PROJECT_ROOT / "data" / "extracted",
+        PROJECT_ROOT / "data" / "indices" / "documents.sqlite3",
+    )
+    print(f"Indexed {count} Markdown documents.")

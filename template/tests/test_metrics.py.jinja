@@ -1,0 +1,23 @@
+import polars as pl
+import pytest
+
+from {{ project_slug }}.metrics import summarize_durations
+
+
+def test_summarize_durations_ignores_nulls() -> None:
+    frame = pl.DataFrame({"duration_ms": [100.0, None, 200.0, 300.0]})
+
+    summary = summarize_durations(frame)
+
+    assert summary.count == 3
+    assert summary.minimum_ms == 100.0
+    assert summary.mean_ms == pytest.approx(200.0)
+    assert summary.maximum_ms == 300.0
+
+
+def test_summarize_durations_handles_empty_data() -> None:
+    summary = summarize_durations(pl.DataFrame({"duration_ms": [None, None]}))
+
+    assert summary.count == 0
+    assert summary.mean_ms is None
+    assert summary.p95_ms is None

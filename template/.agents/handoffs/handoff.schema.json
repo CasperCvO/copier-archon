@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handoff.schema.json",
+  "title": "Analysis handoff",
+  "type": "object",
+  "required": ["objective", "status", "evidence", "open_questions", "next_actions"],
+  "properties": {
+    "objective": {"type": "string", "minLength": 1},
+    "status": {"enum": ["not_started", "in_progress", "blocked", "ready_for_review", "complete"]},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "locator", "finding"],
+        "properties": {
+          "source": {"type": "string"},
+          "locator": {"type": "string"},
+          "finding": {"type": "string"},
+          "confidence": {"enum": ["low", "medium", "high"]}
+        },
+        "additionalProperties": false
+      }
+    },
+    "open_questions": {"type": "array", "items": {"type": "string"}},
+    "next_actions": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}
