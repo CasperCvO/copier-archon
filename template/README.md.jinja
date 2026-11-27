@@ -6,47 +6,39 @@
 - **Primary analyst:** {{ author_name }}
 - **Classification:** {{ confidentiality | upper }}
 
-## Workflow
+## Enterprise architecture workflow
 
-1. Register each source in `data/manifest.yml` before analysis.
-2. Place immutable source files in `data/raw/`; never commit that directory.
-3. Store text extractions in `data/extracted/` and normalized datasets in `data/processed/`.
-4. Run `uv run python scripts/index_data.py` to rebuild the local full-text index.
-5. Use Marimo notebooks for exploration and move reusable logic into `src/{{ project_slug }}/`.
-6. Record draft prose in `docs/drafts/` and maintain source references for every material claim.
-7. Build the final report from `reports/main.tex`.
+1. **Connect a read-only Pinax corpus:** expose an immutable Pinax v2 release at `data/corpus/` (for example via a read-only bind mount or immutable copy), or set `ARCHON_CORPUS_DIR` in `.env` (see `.env.example`).
+2. **Inspect and slice evidence:**
 
-## Setup
+   ```console
+   uv run corpus info
+   uv run corpus catalog --limit 25
+   uv run corpus sections --doc <doc_id>
+   uv run corpus slice <doc_id> --page 1
+   ```
 
-```powershell
+   Use `uv run corpus cite <doc_id> <locator> --latex` to format `\citeevidence{...}{...}` references.
+3. **Explore quantitative & structured data:** use Marimo notebooks under `analysis/notebooks/` and promote reusable helpers into `src/{{ project_slug }}/` with unit tests.
+4. **Author C4 architecture models:** maintain Mermaid (`.mmd`) and Structurizr DSL (`.dsl`) diagrams under `analysis/diagrams/` and export figures to `analysis/outputs/figures/` (`just export-diagrams`).
+5. **Quick HTML working notes:** write Markdown drafts and notes in `docs/drafts/` and `docs/notes/`, then render standalone HTML to `docs/build/` via `just build-notes` (`uv run render-notes`).
+6. **Formal LaTeX report:** export the corpus Evidence Register (`just export-register`) and compile `reports/main.tex` via `just build-report`.
+
+Supplemental non-corpus files belong in `data/raw/` (registered in `data/manifest.yml`); run `just index` to index supplemental Markdown under `data/extracted/` into SQLite FTS.
+
+## Setup & verification
+
+```console
 uv sync
 uv run pytest
 uv run ruff check .
 ```
 
-Open or create a Marimo notebook:
-
-```powershell
-uv run marimo edit analysis/notebooks/explore.py
-```
-
-Rebuild the local document index:
-
-```powershell
-uv run python scripts/index_data.py
-```
-
-Build the report when `latexmk` is available:
-
-```powershell
-latexmk -cd -pdf -interaction=nonstopmode -outdir=build reports/main.tex
-```
-
-An optional `justfile` provides `sync`, `test`, `lint`, `notebook`, `index`, `build-report`, and `clean-report` recipes.
+Other helpful `just` recipes: `notebook`, `corpus-info`, `corpus-catalog`, `corpus-sections`, `corpus-slice`, `export-register`, `build-notes`, `clean-notes`, `export-diagrams`, `index`, `build-report`, `clean-report`.
 
 ## Data handling
 
-Source and derived data are ignored by Git except manifests and placeholder files. Report-ready figures and summary tables under `analysis/outputs/` remain versionable; disposable artifacts belong in `analysis/scratch/`. Treat email, presentation, and logging data according to the classification above. Do not send source material to an external model or service unless that transfer is explicitly approved.
+Source and derived data are ignored by Git except manifests, `.env.example`, and placeholder files. Report-ready figures and summary tables under `analysis/outputs/` remain versionable; disposable artifacts belong in `analysis/scratch/`. Treat all corpus material according to the classification above and do not send confidential material to an unapproved external service.
 
 ## Template
 

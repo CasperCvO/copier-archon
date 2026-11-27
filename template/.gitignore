@@ -13,6 +13,7 @@ dist/
 !.env.example
 
 analysis/scratch/
+docs/build/
 reports/build/
 *.aux
 *.bbl

@@ -1,5 +1,6 @@
+{% from 'macros/latex.jinja' import text -%}
 \section{Executive summary}
-
-{{ project_description }}.
+{% set desc = project_description | trim %}
+{{ text(desc) }}{% if desc and not desc.endswith(('.', '!', '?')) %}.{% endif %}
 
 State the decision context, principal findings, material uncertainty, and recommended actions. Every material assertion should be traceable to the evidence register.

@@ -1,0 +1,38 @@
+from pathlib import Path
+
+from {{ project_slug }}.notes import main
+
+
+def test_render_notes_builds_standalone_html_and_index(tmp_path: Path) -> None:
+    (tmp_path / ".agents" / "context").mkdir(parents=True)
+    (tmp_path / ".agents" / "context" / "project.yml").write_text(
+        'project_name: "EA & Platform Review"\nclassification: restricted\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "docs" / "drafts").mkdir(parents=True)
+    (tmp_path / "docs" / "notes").mkdir(parents=True)
+
+    (tmp_path / "docs" / "drafts" / "draft.md").write_text(
+        "# Draft <Findings> & Notes\n\n| Metric | Value |\n| --- | --- |\n| P95 | 120 ms |\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "docs" / "notes" / "meeting.md").write_text(
+        "# Stakeholder Sync\n\n```python\nprint('ok')\n```\n",
+        encoding="utf-8",
+    )
+
+    assert main(["--root", str(tmp_path)]) == 0
+
+    build_dir = tmp_path / "docs" / "build"
+    index_html = (build_dir / "index.html").read_text(encoding="utf-8")
+    draft_html = (build_dir / "drafts" / "draft.html").read_text(encoding="utf-8")
+    note_html = (build_dir / "notes" / "meeting.html").read_text(encoding="utf-8")
+
+    assert "CLASSIFICATION: RESTRICTED" in index_html
+    assert "drafts/draft.html" in index_html
+    assert "notes/meeting.html" in index_html
+
+    assert "<title>Draft &lt;Findings&gt; &amp; Notes" in draft_html
+    assert "<table>" in draft_html
+    assert "P95" in draft_html
+    assert "<pre><code" in note_html

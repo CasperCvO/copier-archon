@@ -1,13 +1,41 @@
+{% from 'macros/latex.jinja' import text -%}
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[margin=25mm]{geometry}
+\usepackage[margin=25mm,headheight=14pt]{geometry}
 \usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
 \usepackage{graphicx}
-\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
 \usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
 
-\title{ {{- project_name -}} }
-\author{ {{- author_name }} \\ {{ organization_name -}} }
+\newcommand{\citeevidence}[2]{\texttt{[#1~|~#2]}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small {{ text(project_name) }}}
+\rhead{\small\textbf{ {{- confidentiality | upper -}} }}
+\lfoot{\small {{ text(organization_name) }}}
+\cfoot{\small\textbf{Classification: {{ confidentiality | upper }}}}
+\rfoot{\small Page \thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \lhead{\small {{ text(project_name) }}}
+  \rhead{\small\textbf{ {{- confidentiality | upper -}} }}
+  \lfoot{\small {{ text(organization_name) }}}
+  \cfoot{\small\textbf{Classification: {{ confidentiality | upper }}}}
+  \rfoot{\small Page \thepage\ of \pageref{LastPage}}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+
+\title{ {{- text(project_name) -}} }
+\author{ {{- text(author_name) }} \\ {{ text(organization_name) -}} }
 \date{\today}
 
 \begin{document}
@@ -32,6 +60,15 @@
 
 \appendix
 \section{Evidence register}
-Maintain the detailed source register in \texttt{data/manifest.yml}. Include stable source identifiers and precise locators in the final report before release.
+\IfFileExists{../analysis/outputs/tables/evidence-register.tex}{\input{../analysis/outputs/tables/evidence-register.tex}}{Generate the corpus register directly from \texttt{release.json} (\texttt{release\_digest}) via \texttt{uv run corpus export-register --output analysis/outputs/tables/evidence-register.tex}, and record any supplemental local sources in \texttt{data/manifest.yml}.
+
+  \begin{longtable}{@{}llll@{}}
+  \toprule
+  \textbf{Source / Doc ID} & \textbf{Locator} & \textbf{Release Digest / Checksum} & \textbf{Notes} \\
+  \midrule
+  \endhead
+  \texttt{example:doc} & page 1 & \texttt{release\_digest} & Replace with generated register \\
+  \bottomrule
+  \end{longtable}}
 
 \end{document}

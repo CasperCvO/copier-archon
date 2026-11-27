@@ -1,0 +1,9 @@
+C4Context
+    title System Context — Target Landscape (Starter)
+
+    Person(analyst, "Enterprise Architect", "Evaluates landscape evidence and writes decision records.")
+    System(core, "Core Platform", "Primary platform under architectural review.")
+    System_Ext(upstream, "Upstream Identity & Data", "External systems of record supplying inputs.")
+
+    Rel(analyst, core, "Reviews telemetry & architecture")
+    Rel(core, upstream, "Consumes records via API")

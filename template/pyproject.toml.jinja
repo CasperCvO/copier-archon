@@ -8,10 +8,15 @@ authors = [
     { name = {{ author_name | tojson }} },
 ]
 dependencies = [
+    "markdown>=3.7,<4",
     "polars>=1.30,<2",
     "pydantic>=2.10,<3",
     "pyyaml>=6.0,<7",
 ]
+
+[project.scripts]
+corpus = "{{ project_slug }}.corpus:main"
+render-notes = "{{ project_slug }}.notes:main"
 
 [dependency-groups]
 dev = [

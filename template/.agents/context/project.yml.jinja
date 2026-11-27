@@ -1,7 +1,7 @@
-project_name: "{{ project_name }}"
-organization: "{{ organization_name }}"
-description: "{{ project_description }}"
-classification: "{{ confidentiality }}"
+project_name: {{ project_name | tojson }}
+organization: {{ organization_name | tojson }}
+description: {{ project_description | tojson }}
+classification: {{ confidentiality | tojson }}
 analysis_principles:
   - traceability
   - reproducibility

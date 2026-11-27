@@ -1,3 +1,5 @@
+corpus
+corpus/**
 raw/**
 !raw/.gitkeep
 extracted/**

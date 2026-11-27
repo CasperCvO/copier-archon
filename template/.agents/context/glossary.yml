@@ -1,1 +1,14 @@
+# Engagement domain glossary and canonical terminology.
+# Replace `terms: []` with authoritative definitions from verified sources.
+#
+# Schema example:
+# terms:
+#   - term: Canonical Event Bus
+#     definition: Internal asynchronous messaging backbone decoupling domain services.
+#     aliases:
+#       - Event Backbone
+#     domain: Integration
+#     source_doc_id: "ea:integration-standards.pdf"
+#     locator: "page 7"
+
 terms: []

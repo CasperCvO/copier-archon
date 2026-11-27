@@ -10,6 +10,54 @@ lint:
 notebook name="explore":
     uv run marimo edit "analysis/notebooks/{{name}}.py"
 
+corpus-info:
+    uv run corpus info
+
+corpus-catalog *args:
+    uv run corpus catalog {{args}}
+
+corpus-sections *args:
+    uv run corpus sections {{args}}
+
+corpus-slice *args:
+    uv run corpus slice {{args}}
+
+export-register:
+    uv run corpus export-register --output analysis/outputs/tables/evidence-register.tex
+
+build-notes:
+    uv run render-notes
+
+clean-notes:
+    rm -rf docs/build
+
+export-diagrams:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p analysis/outputs/figures
+    found=0
+    if command -v mmdc >/dev/null 2>&1; then
+        found=1
+        for src in analysis/diagrams/*.mmd; do
+            [ -e "$src" ] || continue
+            base=$(basename "$src" .mmd)
+            mmdc -i "$src" -o "analysis/outputs/figures/${base}.svg"
+            mmdc -i "$src" -o "analysis/outputs/figures/${base}.pdf"
+        done
+    fi
+    if command -v structurizr-cli >/dev/null 2>&1; then
+        found=1
+        mkdir -p analysis/scratch/structurizr
+        for src in analysis/diagrams/*.dsl; do
+            [ -e "$src" ] || continue
+            structurizr-cli export -workspace "$src" -format mermaid -output analysis/scratch/structurizr
+        done
+    fi
+    if [ "$found" -eq 0 ]; then
+        echo "Neither 'mmdc' (mermaid-cli) nor 'structurizr-cli' is installed on PATH."
+        echo "Install @mermaid-js/mermaid-cli and/or structurizr-cli to export analysis/diagrams/* to analysis/outputs/figures/."
+    fi
+
 index:
     uv run python scripts/index_data.py
 

@@ -1,1 +1,17 @@
+# Baseline KPIs and architectural targets for the engagement.
+# Replace `kpis: []` with measured baselines linked to verified evidence locators.
+#
+# Schema example:
+# kpis:
+#   - id: kpi-latency-p95
+#     name: Core API P95 Latency
+#     metric: HTTP request duration (95th percentile)
+#     unit: ms
+#     baseline_value: 420
+#     target_value: 200
+#     measurement_period: "2026-Q1"
+#     source_doc_id: "ea:telemetry-summary.pdf"
+#     locator: "page 4"
+#     notes: "Measured under peak weekday load; excludes scheduled batch windows."
+
 kpis: []

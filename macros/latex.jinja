@@ -1,0 +1,18 @@
+{# Escape a plain-text value for safe LaTeX interpolation. -#}
+{%- macro text(value) -%}
+    {%- set esc = {
+        '\\': '\\textbackslash{}',
+        '{': '\\{',
+        '}': '\\}',
+        '$': '\\$',
+        '&': '\\&',
+        '%': '\\%',
+        '#': '\\#',
+        '_': '\\_',
+        '~': '\\textasciitilde{}',
+        '^': '\\textasciicircum{}'
+    } -%}
+    {%- for char in value | string -%}
+        {{- esc.get(char, char) -}}
+    {%- endfor -%}
+{%- endmacro %}
