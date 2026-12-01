@@ -2,9 +2,9 @@
 
 [![Copier](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/master/img/badge/badge-grayscale-inverted-border-teal.json)](https://github.com/copier-org/copier)
 
-A Copier template for reproducible, evidence-based enterprise architecture analysis. Generated projects consume immutable [Pinax](https://github.com/CasperCvO/pinax) v2 evidence releases read-only (with zero runtime dependency on `pinax`), support quantitative Marimo exploration, C4 architecture diagrams (Mermaid & Structurizr DSL), standalone HTML notes, and formal classification-marked LaTeX reporting.
+A Copier template for reproducible, evidence-based enterprise architecture analysis. Generated projects work standalone with hand-selected Markdown and plain-text documents (`data/manifest.yml` and `data/extracted/`, with zero runtime dependency on external ETL pipelines) **and** can also consume immutable schema v2 evidence releases (such as [Pinax](https://github.com/CasperCvO/pinax) releases or snapshots built with `uv run corpus build`). Projects support quantitative Marimo exploration, C4 architecture diagrams (Mermaid & Structurizr DSL), standalone HTML notes, and formal classification-marked LaTeX reporting.
 
-For document ingestion and human-gated curation workspaces, use the companion `pinax` package and `copier-pinax` template.
+For automated document ingestion and human-gated curation workspaces, you can optionally use the companion `pinax` package / `copier-pinax` template, or convert individual PDFs/Office files with `pdf-to-md`.
 
 ## Create a project
 
@@ -20,7 +20,9 @@ In the generated project:
 ```console
 cd ../my-architecture-analysis
 uv sync
-# Expose a read-only Pinax release at data/corpus/ or set ARCHON_CORPUS_DIR in .env
+# Option A: place curated .md/.txt files in data/extracted/ (or register them in data/manifest.yml)
+#   uv run corpus sync-manifest
+# Option B: expose an immutable v2 release at data/corpus/ or set ARCHON_CORPUS_DIR in .env
 uv run corpus info
 uv run corpus catalog
 uv run render-notes
@@ -34,7 +36,7 @@ uv sync
 uv run pytest -q
 ```
 
-`uv run pytest -q` covers template rendering across Python 3.11–3.13, YAML/JSON/TOML integrity, LaTeX escaping, and a real `copier update` rehearsal from `v0.1.1` to a temporary snapshot of the worktree. For the full smoke gate that installs rendered projects, runs `pytest`, `ruff check`, `render-notes`, and compiles the LaTeX report with `latexmk`:
+`uv run pytest -q` covers template rendering across Python 3.11–3.13, YAML/JSON/TOML integrity, LaTeX escaping, and `copier update` rehearsals from `v0.1.1` and `v0.2.0` to a temporary snapshot of the worktree. For the full smoke gate that installs rendered projects, runs `pytest`, `ruff check`, `corpus info`, `render-notes`, and compiles the LaTeX report with `latexmk`:
 
 ```console
 RENDERED_SMOKE=1 uv run pytest -v

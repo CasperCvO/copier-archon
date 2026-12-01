@@ -88,6 +88,7 @@ def test_template_renders_ea_project_across_python_versions(
     slug_dir = destination / "src/system_performance_review"
     assert (slug_dir / "__init__.py").is_file()
     assert (slug_dir / "corpus.py").is_file()
+    assert (slug_dir / "corpus_local.py").is_file()
     assert (slug_dir / "notes.py").is_file()
     assert (slug_dir / "loaders.py").is_file()
     assert not (slug_dir / "etl").exists()
@@ -120,6 +121,8 @@ def test_ea_persona_justfile_and_context_files(tmp_path: Path) -> None:
         "corpus-catalog",
         "corpus-sections",
         "corpus-slice",
+        "sync-manifest",
+        "build-corpus",
         "export-register:",
         "build-notes:",
         "export-diagrams:",
@@ -235,7 +238,7 @@ def test_latex_escaping_and_ea_report_macros(tmp_path: Path) -> None:
     assert r"Reviewed A\&B dimensions." in summary.splitlines()
 
 
-def test_copier_update_from_v0_1_1_preserves_user_state(tmp_path: Path) -> None:
+def _snapshot_template_repo(tmp_path: Path, tag: str = "v0.3.0") -> Path:
     tpl = tmp_path / "tpl-src"
     subprocess.run(
         ["git", "clone", str(REPO_ROOT), str(tpl)], check=True, capture_output=True
@@ -249,8 +252,23 @@ def test_copier_update_from_v0_1_1_preserves_user_state(tmp_path: Path) -> None:
             shutil.copytree(source, target)
     shutil.copy2(REPO_ROOT / "copier.yml", tpl / "copier.yml")
     git(tpl, "add", "-A")
-    git(tpl, "commit", "--allow-empty", "-m", "test-only v0.2.0 snapshot")
-    git(tpl, "tag", "-f", "v0.2.0")
+    git(tpl, "commit", "--allow-empty", "-m", f"test-only {tag} snapshot")
+    git(tpl, "tag", "-f", tag)
+    return tpl
+
+
+def _assert_clean_update(fixture: Path) -> None:
+    for path in fixture.rglob("*"):
+        if path.is_file() and ".git" not in path.parts:
+            assert path.suffix != ".rej", f"reject file left by update: {path}"
+            if path.suffix in {".md", ".yml", ".yaml", ".tex", ".py", ".toml"}:
+                content = path.read_text(encoding="utf-8", errors="replace")
+                assert "<<<<<<<" not in content, f"conflict markers in {path}"
+                assert ">>>>>>>" not in content
+
+
+def test_copier_update_from_v0_1_1_preserves_user_state(tmp_path: Path) -> None:
+    tpl = _snapshot_template_repo(tmp_path, tag="v0.3.0")
 
     fixture = tmp_path / "fixture"
     run_copy(
@@ -295,7 +313,7 @@ def test_copier_update_from_v0_1_1_preserves_user_state(tmp_path: Path) -> None:
     git(fixture, "add", "-A")
     git(fixture, "commit", "-m", "user-populated state")
 
-    run_update(fixture, vcs_ref="v0.2.0", defaults=True, unsafe=False, overwrite=True)
+    run_update(fixture, vcs_ref="v0.3.0", defaults=True, unsafe=False, overwrite=True)
 
     assert yaml.safe_load(manifest.read_text(encoding="utf-8")) == parsed_populated
     assert (outputs / "draft-findings.md").read_text(encoding="utf-8") == "user findings\n"
@@ -304,22 +322,79 @@ def test_copier_update_from_v0_1_1_preserves_user_state(tmp_path: Path) -> None:
 
     # New EA Archon files landed cleanly.
     assert (fixture / "src/rehearsal_analysis/corpus.py").is_file()
+    assert (fixture / "src/rehearsal_analysis/corpus_local.py").is_file()
     assert (fixture / "src/rehearsal_analysis/notes.py").is_file()
     assert (fixture / ".env.example").is_file()
     assert (fixture / "analysis/diagrams/system-context.mmd").is_file()
 
-    for path in fixture.rglob("*"):
-        if path.is_file() and ".git" not in path.parts:
-            assert path.suffix != ".rej", f"reject file left by update: {path}"
-            if path.suffix in {".md", ".yml", ".yaml", ".tex", ".py", ".toml"}:
-                content = path.read_text(encoding="utf-8", errors="replace")
-                assert "<<<<<<<" not in content, f"conflict markers in {path}"
-                assert ">>>>>>>" not in content
+    _assert_clean_update(fixture)
 
     answers = yaml.safe_load(
         (fixture / ".copier-answers.yml").read_text(encoding="utf-8")
     )
     assert "document_etl" not in answers
+    assert answers["project_name"] == "Rehearsal Analysis"
+
+
+def test_copier_update_from_v0_2_0_preserves_user_state(tmp_path: Path) -> None:
+    tpl = _snapshot_template_repo(tmp_path, tag="v0.3.0")
+
+    fixture = tmp_path / "fixture-v020"
+    run_copy(
+        str(tpl),
+        fixture,
+        data={
+            "project_name": "Rehearsal Analysis",
+            "project_slug": "rehearsal_analysis",
+            "project_description": "Update rehearsal project",
+            "author_name": "Rehearsal Analyst",
+            "organization_name": "Rehearsal Org",
+            "confidentiality": "internal",
+            "python_version": "3.12",
+        },
+        defaults=True,
+        unsafe=False,
+        vcs_ref="v0.2.0",
+    )
+    subprocess.run(["git", "init"], cwd=fixture, check=True, capture_output=True)
+    git(fixture, "add", "-A")
+    git(fixture, "commit", "-m", "v0.2.0 fixture")
+
+    manifest = fixture / "data/manifest.yml"
+    populated = manifest.read_text(encoding="utf-8").replace(
+        "sources: []",
+        "sources:\n  - id: local:curated.md\n    path: data/extracted/curated.md",
+    )
+    manifest.write_text(populated, encoding="utf-8")
+    parsed_populated = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    curated = fixture / "data/extracted/curated.md"
+    curated.write_text("# Curated Evidence\n\nBaseline observation.\n", encoding="utf-8")
+    (fixture / "analysis/outputs/draft-findings.md").write_text(
+        "user findings\n", encoding="utf-8"
+    )
+    (fixture / "data/raw/evidence.pdf").write_bytes(b"%PDF-1.4 user raw")
+
+    git(fixture, "add", "-A")
+    git(fixture, "commit", "-m", "user-populated v0.2.0 state")
+
+    run_update(fixture, vcs_ref="v0.3.0", defaults=True, unsafe=False, overwrite=True)
+
+    assert yaml.safe_load(manifest.read_text(encoding="utf-8")) == parsed_populated
+    assert curated.read_text(encoding="utf-8") == "# Curated Evidence\n\nBaseline observation.\n"
+    assert (fixture / "analysis/outputs/draft-findings.md").read_text(
+        encoding="utf-8"
+    ) == "user findings\n"
+    assert (fixture / "data/raw/evidence.pdf").read_bytes() == b"%PDF-1.4 user raw"
+
+    assert (fixture / "src/rehearsal_analysis/corpus_local.py").is_file()
+    justfile = (fixture / "justfile").read_text(encoding="utf-8")
+    assert "sync-manifest" in justfile and "build-corpus" in justfile
+
+    _assert_clean_update(fixture)
+
+    answers = yaml.safe_load(
+        (fixture / ".copier-answers.yml").read_text(encoding="utf-8")
+    )
     assert answers["project_name"] == "Rehearsal Analysis"
 
 
@@ -347,9 +422,11 @@ def test_rendered_project_tests_lint_notes_and_latex(tmp_path: Path) -> None:
         for key, value in os.environ.items()
         if key not in {"VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"}
     }
+    outputs: dict[tuple[str, ...], str] = {}
     for argv in (
         ["uv", "run", "--python", "3.12", "pytest", "-q"],
         ["uv", "run", "--python", "3.12", "ruff", "check", "."],
+        ["uv", "run", "--python", "3.12", "corpus", "info"],
         ["uv", "run", "--python", "3.12", "render-notes"],
     ):
         proc = subprocess.run(
@@ -364,6 +441,8 @@ def test_rendered_project_tests_lint_notes_and_latex(tmp_path: Path) -> None:
             f"{argv} failed in {destination}\n"
             f"stdout:\n{proc.stdout[-3000:]}\nstderr:\n{proc.stderr[-3000:]}"
         )
+        outputs[tuple(argv)] = proc.stdout
+    assert "corpus_mode: local" in outputs[("uv", "run", "--python", "3.12", "corpus", "info")]
     assert (destination / "docs/build/index.html").is_file()
 
     if shutil.which("latexmk"):

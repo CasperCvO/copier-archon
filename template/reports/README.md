@@ -14,9 +14,9 @@ latexmk -cd -pdf -interaction=nonstopmode -outdir=build reports/main.tex
 
 ## Conventions
 
-- **Citations:** use `\citeevidence{doc_id}{locator}` (for example `\citeevidence{ea:doc.pdf}{page 3}`) for every material claim.
+- **Citations:** use `\citeevidence{doc_id}{locator}` (for example `\citeevidence{local:overview.md}{page 3}` or `\citeevidence{ea:doc.pdf}{page 3}`) for every material claim.
 - **Tables:** `booktabs`, `tabularx`, and `longtable` are preloaded in `reports/main.tex`.
-- **Evidence register:** export the active Pinax corpus register (`release_digest` + catalog table) before building:
+- **Evidence register:** export the active corpus register (corpus digest + catalog table, whether local or v2 release) before building:
 
   ```console
   just export-register

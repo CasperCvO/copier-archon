@@ -8,7 +8,9 @@
 
 ## Enterprise architecture workflow
 
-1. **Connect a read-only Pinax corpus:** expose an immutable Pinax v2 release at `data/corpus/` (for example via a read-only bind mount or immutable copy), or set `ARCHON_CORPUS_DIR` in `.env` (see `.env.example`).
+1. **Provide an evidence corpus (either mode works out of the box):**
+   - **Option A — Hand-selected local documents (standalone):** place curated Markdown (`.md`, `.markdown`) or plain-text (`.txt`) documents in `data/extracted/` (converting binary PDFs/Office documents externally beforehand, for example with `pdf-to-md`), or list your curated documents in `data/manifest.yml`. Run `uv run corpus sync-manifest` (`just sync-manifest`) to register files in `data/manifest.yml` with SHA-256 checksums. When `sources:` is populated in `data/manifest.yml`, it acts as an explicit allow-list; when empty, Archon reads `data/extracted/` directly.
+   - **Option B — Pre-built v2 evidence release (e.g. Pinax or frozen snapshot):** expose an immutable schema v2 release at `data/corpus/` (for example via a read-only bind mount or immutable copy), or set `ARCHON_CORPUS_DIR` in `.env` (see `.env.example`) to point to either a v2 release or an external folder of Markdown/plain-text documents. You can also freeze a local corpus into a standalone v2 release via `uv run corpus build` (`just build-corpus`).
 2. **Inspect and slice evidence:**
 
    ```console
@@ -16,15 +18,16 @@
    uv run corpus catalog --limit 25
    uv run corpus sections --doc <doc_id>
    uv run corpus slice <doc_id> --page 1
+   uv run corpus slice <doc_id> --heading "Overview"
    ```
 
-   Use `uv run corpus cite <doc_id> <locator> --latex` to format `\citeevidence{...}{...}` references.
+   Use `uv run corpus --mode local ...` to query `data/` even when `data/corpus/` is mounted, and `uv run corpus cite <doc_id> <locator> --latex` to format `\citeevidence{...}{...}` references.
 3. **Explore quantitative & structured data:** use Marimo notebooks under `analysis/notebooks/` and promote reusable helpers into `src/{{ project_slug }}/` with unit tests.
 4. **Author C4 architecture models:** maintain Mermaid (`.mmd`) and Structurizr DSL (`.dsl`) diagrams under `analysis/diagrams/` and export figures to `analysis/outputs/figures/` (`just export-diagrams`).
 5. **Quick HTML working notes:** write Markdown drafts and notes in `docs/drafts/` and `docs/notes/`, then render standalone HTML to `docs/build/` via `just build-notes` (`uv run render-notes`).
 6. **Formal LaTeX report:** export the corpus Evidence Register (`just export-register`) and compile `reports/main.tex` via `just build-report`.
 
-Supplemental non-corpus files belong in `data/raw/` (registered in `data/manifest.yml`); run `just index` to index supplemental Markdown under `data/extracted/` into SQLite FTS.
+Raw non-text inputs belong in `data/raw/` (never mutated; registered in `data/manifest.yml`). Run `just index` to index Markdown under `data/extracted/` into SQLite FTS when full-text search is useful.
 
 ## Setup & verification
 
@@ -34,7 +37,7 @@ uv run pytest
 uv run ruff check .
 ```
 
-Other helpful `just` recipes: `notebook`, `corpus-info`, `corpus-catalog`, `corpus-sections`, `corpus-slice`, `export-register`, `build-notes`, `clean-notes`, `export-diagrams`, `index`, `build-report`, `clean-report`.
+Other helpful `just` recipes: `notebook`, `corpus-info`, `corpus-catalog`, `corpus-sections`, `corpus-slice`, `sync-manifest`, `build-corpus`, `export-register`, `build-notes`, `clean-notes`, `export-diagrams`, `index`, `build-report`, `clean-report`.
 
 ## Data handling
 

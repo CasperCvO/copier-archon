@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 
 from {{ project_slug }}.corpus import (
     CorpusError,
+    build_corpus,
     format_citation,
     main,
     open_corpus,
     resolve_corpus_dir,
+    sync_manifest,
 )
 
 SECTIONS_SCHEMA = {
@@ -147,6 +151,16 @@ def build_release(
     return release_dir
 
 
+def _setup_local_project(root: Path) -> Path:
+    (root / "data" / "extracted").mkdir(parents=True)
+    (root / "data" / "raw").mkdir(parents=True)
+    (root / "data" / "manifest.yml").write_text(
+        'project: "Local Test"\nclassification: "internal"\nsources: []\n',
+        encoding="utf-8",
+    )
+    return root
+
+
 def test_resolution_precedence(tmp_path: Path, monkeypatch) -> None:
     project = tmp_path / "archon"
     (project / "data").mkdir(parents=True)
@@ -248,6 +262,7 @@ def test_cli_commands_against_release(tmp_path: Path, capsys) -> None:
     assert main(["--corpus-dir", str(release), "info", "--json"]) == 0
     info_json = json.loads(capsys.readouterr().out)
     assert info_json["release_digest"] == "f" * 64
+    assert info_json["corpus_mode"] == "release"
 
     assert main(["--corpus-dir", str(release), "catalog", "--source", "ea"]) == 0
     assert "ea:overview_v1.pdf" in capsys.readouterr().out
@@ -270,3 +285,344 @@ def test_cli_commands_against_release(tmp_path: Path, capsys) -> None:
         ["--corpus-dir", str(release), "export-register", "--output", str(reg_out)]
     ) == 0
     assert "f" * 64 in reg_out.read_text(encoding="utf-8")
+
+
+def test_local_autodiscovery_fresh_and_populated(tmp_path: Path) -> None:
+    project = _setup_local_project(tmp_path / "fresh")
+
+    empty = open_corpus(project_root=project)
+    assert empty.mode == "local"
+    assert empty.metadata.document_count == 0
+    assert empty.metadata.producer == "archon-local"
+    assert empty.catalog() == []
+    assert empty.sections() == []
+    assert "No documents are present" in empty.render_evidence_register_latex()
+
+    extracted = project / "data" / "extracted"
+    (extracted / ".hidden").mkdir()
+    (extracted / ".hidden" / "skip.md").write_text("# Hidden\n", encoding="utf-8")
+    (extracted / "ignored.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+
+    (extracted / "arch.md").write_text(
+        "[[upstream-note]]\n"
+        "\n"
+        "<!-- page: 1 -->\n"
+        "# Core Architecture\n"
+        "\n"
+        "Gateway p95 is 42 ms.\n"
+        "```python\n"
+        "# not a heading\n"
+        "~~~\n"
+        "# still fenced\n"
+        "```\n"
+        "### Deep Dive\n"
+        "\n"
+        "Token cache enabled.\n"
+        "<!-- page: 2 -->\n"
+        "## Resilience\n"
+        "\n"
+        "Multi-AZ failover verified.\n",
+        encoding="utf-8",
+    )
+    (extracted / "deck.md").write_text(
+        "<!-- Slide number: 1 -->\n"
+        "# Executive Deck\n"
+        "\n"
+        "Target SLA is 99.95%.\n"
+        '<!-- sheet: "KPIs" range: A1:B5 -->\n'
+        "Availability | 99.95%\n",
+        encoding="utf-8",
+    )
+    (extracted / "notes.txt").write_text("Interview note: batch window is 02:00 UTC.\n")
+
+    corpus = open_corpus(project_root=project)
+    assert corpus.mode == "local"
+    assert corpus.metadata.document_count == 3
+    ids = [entry.id for entry in corpus.catalog()]
+    assert ids == ["local:arch.md", "local:deck.md", "local:notes.txt"]
+
+    arch_doc = corpus.get_document("local:arch.md")
+    assert arch_doc.title == "Core Architecture"
+
+    heading_labels = [row.label for row in corpus.sections(doc_id="local:arch.md", kind="heading")]
+    assert heading_labels == ["Core Architecture", "Deep Dive", "Resilience"]
+    assert "not a heading" not in " ".join(heading_labels)
+    assert "still fenced" not in " ".join(heading_labels)
+
+    p2 = corpus.slice_section("local:arch.md", kind="page", unit=2)
+    assert "Multi-AZ failover verified." in p2.text
+
+    slide1 = corpus.slice_section("local:deck.md", kind="slide", unit=1)
+    assert "Target SLA is 99.95%." in slide1.text
+
+    sheet = corpus.slice_section("local:deck.md", kind="sheet", label="KPIs")
+    assert "Availability | 99.95%" in sheet.text
+
+    txt_slice = corpus.slice_lines("local:notes.txt", 1, 1)
+    assert "batch window is 02:00 UTC" in txt_slice.text
+
+    register = corpus.render_evidence_register_latex()
+    assert corpus.metadata.release_digest in register
+    assert r"local:arch.md" in register
+
+
+def test_local_manifest_curation_and_validation(tmp_path: Path) -> None:
+    project = _setup_local_project(tmp_path / "curated")
+    extracted = project / "data" / "extracted"
+    raw_dir = project / "data" / "raw"
+
+    selected_bytes = b"# Selected Architecture Note\n\nVerified baseline.\n"
+    selected_sha = hashlib.sha256(selected_bytes).hexdigest()
+    (extracted / "selected.md").write_bytes(selected_bytes)
+    (extracted / "unselected.md").write_text("# Unselected\n\nShould not appear.\n")
+    (extracted / "excluded.md").write_text("# Excluded\n\nMarked include=false.\n")
+
+    pdf_bytes = b"%PDF-1.4 binary"
+    (raw_dir / "deck.pdf").write_bytes(pdf_bytes)
+    (extracted / "deck.md").write_text("# Converted Deck\n\nSlide content.\n", encoding="utf-8")
+
+    manifest_path = project / "data" / "manifest.yml"
+    manifest_path.write_text(
+        yaml.safe_dump(
+            {
+                "project": "Curated Test",
+                "classification": "internal",
+                "sources": [
+                    {
+                        "id": "ea:selected",
+                        "path": "data/extracted/selected.md",
+                        "title": "Curated Note",
+                        "source": "ea",
+                        "date": "2026-02-01",
+                        "sha256": selected_sha,
+                    },
+                    {
+                        "id": "ops:deck",
+                        "path": "raw/deck.pdf",
+                        "extracted_path": "extracted/deck.md",
+                        "sha256": hashlib.sha256(pdf_bytes).hexdigest(),
+                    },
+                    {
+                        "id": "ea:excluded",
+                        "path": "extracted/excluded.md",
+                        "include": False,
+                    },
+                ],
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    corpus = open_corpus(project_root=project)
+    assert [e.id for e in corpus.catalog()] == ["ea:selected", "ops:deck"]
+    assert corpus.get_document("ea:selected").title == "Curated Note"
+    assert corpus.get_document("ops:deck").source == "ops"
+
+    # Rejects traversal, escaping symlinks, unsupported extensions, missing path, duplicates, hash.
+    outside = tmp_path / "outside.md"
+    outside.write_text("# Secret\n", encoding="utf-8")
+    escape_link = extracted / "escape.md"
+    escape_link.symlink_to(outside)
+
+    bad_cases = [
+        ([{"id": "bad:trav", "path": "../outside.md"}], "unsafe document path"),
+        ([{"id": "bad:sym", "path": "extracted/escape.md"}], "escapes corpus root"),
+        ([{"id": "bad:pdf", "path": "raw/deck.pdf"}], "Markdown/plain-text"),
+        ([{"id": "bad:nopath"}], "missing 'path'"),
+        (
+            [
+                {"id": "dup:1", "path": "extracted/selected.md"},
+                {"id": "dup:1", "path": "extracted/deck.md"},
+            ],
+            "duplicate document id",
+        ),
+        (
+            [{"id": "bad:sha", "path": "extracted/selected.md", "sha256": "0" * 64}],
+            "sha256 mismatch",
+        ),
+        (
+            [
+                {
+                    "id": "bad:mdsha",
+                    "path": "raw/deck.pdf",
+                    "extracted_path": "extracted/deck.md",
+                    "markdown_sha256": "0" * 64,
+                }
+            ],
+            "markdown_sha256 mismatch",
+        ),
+    ]
+    for entries, pattern in bad_cases:
+        manifest_path.write_text(
+            yaml.safe_dump({"project": "Curated", "sources": entries}), encoding="utf-8"
+        )
+        with pytest.raises(CorpusError, match=pattern):
+            open_corpus(project_root=project)
+
+
+def test_external_local_folder_and_mode_precedence(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    monkeypatch.delenv("ARCHON_CORPUS_DIR", raising=False)
+
+    ext_docs = tmp_path / "handpicked-docs"
+    ext_docs.mkdir()
+    (ext_docs / "overview.md").write_text("# Handpicked Overview\n\nDetails.\n", encoding="utf-8")
+
+    ext_corpus = open_corpus(ext_docs)
+    assert ext_corpus.mode == "local"
+    assert [e.id for e in ext_corpus.catalog()] == ["local:overview.md"]
+
+    monkeypatch.setenv("ARCHON_CORPUS_DIR", str(ext_docs))
+    assert main(["catalog"]) == 0
+    assert "local:overview.md" in capsys.readouterr().out
+    monkeypatch.delenv("ARCHON_CORPUS_DIR", raising=False)
+
+    empty_ext = tmp_path / "empty-ext"
+    empty_ext.mkdir()
+    with pytest.raises(CorpusError, match="missing release.json"):
+        open_corpus(empty_ext)
+    assert open_corpus(empty_ext, mode="local").metadata.document_count == 0
+
+    project = _setup_local_project(tmp_path / "dual")
+    (project / "data" / "extracted" / "local_note.md").write_text(
+        "# Local Note\n\nCurated locally.\n", encoding="utf-8"
+    )
+
+    # Broken/empty data/corpus/ must fail loudly instead of silently falling back to data/.
+    (project / "data" / "corpus").mkdir()
+    with pytest.raises(CorpusError, match="missing release.json"):
+        open_corpus(project_root=project)
+
+    # Populated data/corpus/ release wins in auto mode, while mode="local" targets data/.
+    build_release(project / "data" / "corpus")
+    auto_corpus = open_corpus(project_root=project)
+    assert auto_corpus.mode == "release"
+    assert auto_corpus.catalog()[0].id == "ea:overview_v1.pdf"
+
+    local_corpus = open_corpus(project_root=project, mode="local")
+    assert local_corpus.mode == "local"
+    assert [e.id for e in local_corpus.catalog()] == ["local:local_note.md"]
+
+    monkeypatch.chdir(project)
+    assert main(["--mode", "local", "catalog"]) == 0
+    assert "local:local_note.md" in capsys.readouterr().out
+
+
+def test_build_local_release_and_protections(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    project = _setup_local_project(tmp_path / "builder")
+    (project / "data" / "extracted" / "svc.md").write_text(
+        "<!-- page: 1 -->\n# Service Catalog\n\nThree bounded contexts.\n",
+        encoding="utf-8",
+    )
+
+    built = build_corpus(project_root=project)
+    out_dir = Path(built["output"])
+    assert out_dir == (project / "data" / "processed" / "corpus").resolve()
+    assert built["producer"] == "archon-local"
+    assert built["document_count"] == 1
+    assert (out_dir / "release.json").is_file()
+    assert (out_dir / "indices" / "catalog.json").is_file()
+    assert (out_dir / "indices" / "sections.parquet").is_file()
+
+    opened = open_corpus(out_dir, mode="release")
+    assert opened.mode == "release"
+    assert opened.metadata.producer == "archon-local"
+    assert opened.slice_section("local:svc.md", kind="page", unit=1).text.endswith(
+        "Three bounded contexts."
+    )
+    assert "v2 release (archon-local)" in opened.render_evidence_register_latex()
+
+    # Rebuilding an archon-local release is idempotent without --force.
+    rebuilt = build_corpus(project_root=project)
+    assert rebuilt["release_digest"] == built["release_digest"]
+
+    # Non-empty arbitrary directory requires force=True.
+    non_empty = tmp_path / "non-empty"
+    non_empty.mkdir()
+    (non_empty / "keep.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(CorpusError, match="not empty"):
+        build_corpus(project_root=project, output_dir=non_empty)
+    build_corpus(project_root=project, output_dir=non_empty, force=True)
+    assert (non_empty / "release.json").is_file()
+
+    # External/Pinax release must never be overwritten, even with force=True.
+    external = build_release(tmp_path / "pinax-release")
+    with pytest.raises(CorpusError, match="refusing to overwrite external release"):
+        build_corpus(project_root=project, output_dir=external, force=True)
+
+    monkeypatch.chdir(project)
+    assert main(["build", "--json"]) == 0
+    cli_built = json.loads(capsys.readouterr().out)
+    assert cli_built["producer"] == "archon-local"
+
+
+def test_sync_manifest_add_refresh_prune_and_dry_run(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    project = _setup_local_project(tmp_path / "sync")
+    extracted = project / "data" / "extracted"
+    (extracted / "alpha.md").write_text("# Alpha System\n\nInitial text.\n", encoding="utf-8")
+    (extracted / "beta.txt").write_text("Beta notes.\n", encoding="utf-8")
+
+    # Pre-seed alpha.md using extracted/alpha.md relative path + custom notes.
+    manifest_path = project / "data" / "manifest.yml"
+    manifest_path.write_text(
+        yaml.safe_dump(
+            {
+                "project": "Sync Test",
+                "classification": "restricted",
+                "sources": [
+                    {
+                        "id": "ea:alpha",
+                        "path": "extracted/alpha.md",
+                        "title": "Custom Alpha Title",
+                        "notes": "Keep custom metadata",
+                        "sha256": hashlib.sha256(
+                            (extracted / "alpha.md").read_bytes()
+                        ).hexdigest(),
+                    }
+                ],
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    dry = sync_manifest(project_root=project, dry_run=True)
+    assert dry["added"] == 1
+    assert dry["unchanged"] == 1
+    assert len(yaml.safe_load(manifest_path.read_text(encoding="utf-8"))["sources"]) == 1
+
+    res = sync_manifest(project_root=project)
+    assert res["added"] == 1
+    assert res["unchanged"] == 1
+    assert res["total"] == 2
+    saved = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    assert saved["classification"] == "restricted"
+    assert [item["id"] for item in saved["sources"]] == ["ea:alpha", "local:beta.txt"]
+    assert saved["sources"][0]["notes"] == "Keep custom metadata"
+
+    # Modifying alpha.md triggers checksum mismatch until refresh=True updates it.
+    (extracted / "alpha.md").write_text("# Alpha System\n\nUpdated text.\n", encoding="utf-8")
+    with pytest.raises(CorpusError, match="sha256 mismatch"):
+        open_corpus(project_root=project)
+
+    refreshed = sync_manifest(project_root=project, refresh=True)
+    assert refreshed["updated"] == 1
+    assert open_corpus(project_root=project).get_document("ea:alpha").title == "Custom Alpha Title"
+
+    # Removing beta.txt reports missing until prune=True removes it.
+    (extracted / "beta.txt").unlink()
+    missing_res = sync_manifest(project_root=project)
+    assert missing_res["missing"] == ["local:beta.txt"]
+    assert missing_res["total"] == 2
+
+    monkeypatch.chdir(project)
+    assert main(["sync-manifest", "--prune", "--json"]) == 0
+    pruned_res = json.loads(capsys.readouterr().out)
+    assert pruned_res["pruned"] == 1
+    assert pruned_res["total"] == 1

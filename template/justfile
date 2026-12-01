@@ -22,6 +22,12 @@ corpus-sections *args:
 corpus-slice *args:
     uv run corpus slice {{args}}
 
+sync-manifest *args:
+    uv run corpus sync-manifest {{args}}
+
+build-corpus *args:
+    uv run corpus build {{args}}
+
 export-register:
     uv run corpus export-register --output analysis/outputs/tables/evidence-register.tex
 

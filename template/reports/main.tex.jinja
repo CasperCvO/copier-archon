@@ -60,7 +60,7 @@
 
 \appendix
 \section{Evidence register}
-\IfFileExists{../analysis/outputs/tables/evidence-register.tex}{\input{../analysis/outputs/tables/evidence-register.tex}}{Generate the corpus register directly from \texttt{release.json} (\texttt{release\_digest}) via \texttt{uv run corpus export-register --output analysis/outputs/tables/evidence-register.tex}, and record any supplemental local sources in \texttt{data/manifest.yml}.
+\IfFileExists{../analysis/outputs/tables/evidence-register.tex}{\input{../analysis/outputs/tables/evidence-register.tex}}{Generate the corpus register directly from the active corpus (local \texttt{data/manifest.yml} or v2 \texttt{release.json} / \texttt{release\_digest}) via \texttt{uv run corpus export-register --output analysis/outputs/tables/evidence-register.tex}, and record any supplemental local sources in \texttt{data/manifest.yml}.
 
   \begin{longtable}{@{}llll@{}}
   \toprule
