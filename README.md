@@ -9,11 +9,10 @@ For automated document ingestion and human-gated curation workspaces, you can op
 ## Create a project
 
 ```console
-uv sync
-uv run copier copy . ../my-architecture-analysis
+uvx copier copy <template-url-or-path> ../my-architecture-analysis
 ```
 
-Copier stores generation answers in `.copier-answers.yml` so tagged template releases can later be applied with `copier update`.
+Copier stores generation answers in `.copier-answers.yml` (`_src_path` and `_commit`) so tagged template releases can later be applied with `copier update`. Avoid passing `.` from a local checkout — Copier records `_src_path: .` literally, which breaks later `copier update` / `copier check-update` runs (pass a Git URL or an absolute path such as `"$PWD"` instead).
 
 In the generated project:
 
